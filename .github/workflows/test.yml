@@ -6,11 +6,12 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
           node build.js; node test/proof.js
-          sudo apt-get update -qq; U=$(curl -s https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest | grep -o 'https://[^"]*amd64.deb'); echo $U; curl -sfL -o o.deb $U
+          sudo apt-get update -qq; U=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest | grep -o 'https://[^"]*amd64.deb'); echo $U; curl -sfL -o o.deb $U
           sudo apt-get install -y -qq ./o.deb xvfb openbox pulseaudio pulseaudio-utils > /dev/null; pip install -q playwright
           pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=out rate=24000 channels=1 format=s16le; pactl set-default-sink out
           export DISPLAY=:9; Xvfb :9 -screen 0 1200x740x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:9; openbox > /dev/null 2>&1 & sleep 1
