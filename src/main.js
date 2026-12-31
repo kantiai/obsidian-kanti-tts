@@ -31,7 +31,7 @@ function stripMarkdownForSpeech(md) {
 function pieces(text) {
   const out = [];
   for (const line of text.split("\n")) {
-    for (let s of line.trim().split(/(?<=[.!?]["')\]\u201d\u2019]?) (?=["'(\u201c\u2018]?[\p{Lu}\p{N}])/u)) {
+    for (let s of line.trim().split(/(?<=[.!?]["')\]\u201d\u2019]?)(?<!\b(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|Rev|[A-Z])\.) (?=["'(\u201c\u2018]?[\p{Lu}\p{N}])/u)) {
       while (s.length > 280) {
         const cut = s.lastIndexOf(" ", 280);
         out.push(s.slice(0, cut > 0 ? cut : 280));
