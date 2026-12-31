@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
-const { KantiObsidianEngine, KantiEmptyTextError, stripMarkdownForSpeech, decodeBase64, EMBEDDED_WASM_BASE64 } = require("../dist/main");
+const { KantiObsidianEngine, KantiEmptyTextError, stripMarkdownForSpeech, pieces, decodeBase64, EMBEDDED_WASM_BASE64 } = require("../dist/main");
 
 function fnv1a(pcm) {
   let sum = 2166136261 >>> 0;
@@ -15,12 +15,14 @@ function fnv1a(pcm) {
 }
 
 async function main() {
-  assert.equal(stripMarkdownForSpeech("---\ntitle: X\n---\n# Heading\nSee [[Page|this link]]."), "Heading See this link.");
+  assert.equal(stripMarkdownForSpeech("---\ntitle: X\n---\n# Heading\nSee [[Page|this link]]."), "Heading\nSee this link.");
+  assert.deepEqual(pieces(stripMarkdownForSpeech("# Tea\n\n- [ ] Boil water. Wait 4 minutes.\n- *Pour*\n\n***\n")), ["Tea", "Boil water.", "Wait 4 minutes.", "Pour"]);
   const engine = await KantiObsidianEngine.create(decodeBase64(EMBEDDED_WASM_BASE64));
   await assert.rejects(() => engine.say("  "), KantiEmptyTextError);
 
-  const sentences = fs.readFileSync(path.join(__dirname, "sentences.txt"), "utf8").trim().split(/\r?\n/);
-  const expected = fs.readFileSync(path.join(__dirname, "expected.txt"), "utf8").trim().split(/\r?\n/);
+  const repoRoot = path.resolve(__dirname, fs.existsSync(path.join(__dirname, "sentences.txt")) ? ".." : "../..");
+  const sentences = fs.readFileSync(path.join(repoRoot, "test/sentences.txt"), "utf8").trim().split(/\r?\n/);
+  const expected = fs.readFileSync(path.join(repoRoot, "test/expected.txt"), "utf8").trim().split(/\r?\n/);
   for (let i = 0; i < sentences.length; i++) {
     const pcm = await engine.say(sentences[i]);
     const got = `${i + 1} ${pcm.length} ${fnv1a(pcm)}`;
@@ -36,9 +38,9 @@ async function main() {
     vault: { createBinary: async (name, data) => { assert.ok(!saved[name]); saved[name] = Buffer.from(data); } },
   };
   globalThis.AudioContext = class {
-    constructor() { this.state = "running"; }
+    constructor() { this.state = "running"; this.currentTime = 0; }
     createBuffer(_, n, rate) { assert.equal(rate, 24000); return { getChannelData: () => new Float32Array(n) }; }
-    createBufferSource() { return { connect() {}, start() { started++; }, stop() {} }; }
+    createBufferSource() { return { connect() {}, start() { started++; setTimeout(() => this.onended && this.onended()); }, stop() {} }; }
     close() { closed++; }
   };
   await plugin.onload();

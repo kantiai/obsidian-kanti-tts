@@ -20,9 +20,27 @@ function stripMarkdownForSpeech(md) {
     .replace(/!\[\[[^\]]+\]\]/g, " ")
     .replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[#*_`>~]/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[#*_`>~|]/g, " ")
+    .replace(/^\s*[-+]\s+(\[.\]\s+)?/gm, "")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
     .trim();
+}
+
+// Whole sentences. A heading or a list item is a sentence of its own.
+function pieces(text) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    for (let s of line.trim().split(/(?<=[.!?]["')\]\u201d\u2019]?) (?=["'(\u201c\u2018]?[\p{Lu}\p{N}])/u)) {
+      while (s.length > 280) {
+        const cut = s.lastIndexOf(" ", 280);
+        out.push(s.slice(0, cut > 0 ? cut : 280));
+        s = s.slice(cut > 0 ? cut : 280).trim();
+      }
+      out.push(s);
+    }
+  }
+  return out.filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
 function encodeWav(pcm, sampleRate = SAMPLE_RATE) {
@@ -152,7 +170,7 @@ class KantiObsidianPlugin extends BasePlugin {
   async onload() {
     this._enginePromise = null;
     this._audioCtx = null;
-    this._source = null;
+    this._sources = new Set();
     this._speakEpoch = 0;
     this._statusEl = this.addStatusBarItem ? this.addStatusBarItem() : null;
     if (this._statusEl) {
@@ -184,7 +202,15 @@ class KantiObsidianPlugin extends BasePlugin {
         const raw = editor.getSelection() || editor.getValue();
         const text = stripMarkdownForSpeech(raw);
         if (!text) return;
-        const wav = await (await this.getEngine()).sayWav(text);
+        const engine = await this.getEngine();
+        const parts = [];
+        for (const piece of pieces(text)) {
+          parts.push(await engine.say(piece));
+          await new Promise((r) => setTimeout(r));
+        }
+        const pcm = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+        parts.reduce((at, p) => { pcm.set(p, at); return at + p.length; }, 0);
+        const wav = encodeWav(pcm);
         const base = view.file ? view.file.basename : "Note";
         const outName = await this.app.fileManager.getAvailablePathForAttachment(`${base} audio.wav`, view.file ? view.file.path : undefined);
         await this.app.vault.createBinary(outName, wav.buffer);
@@ -205,37 +231,49 @@ class KantiObsidianPlugin extends BasePlugin {
     return this._enginePromise;
   }
 
+  // Sentence by sentence: a long note starts at once, and Obsidian stays quick while it is read.
   async speak(text) {
-    if (!text || !text.trim()) return;
     this.stop();
-    const myEpoch = ++this._speakEpoch;
-    if (this._statusEl) this._statusEl.setText("Kanti: Speaking");
-    const pcm = await (await this.getEngine()).say(text);
-    if (myEpoch !== this._speakEpoch) return;
-    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!this._audioCtx) this._audioCtx = new AudioCtx();
-    if (this._audioCtx.state === "suspended") await this._audioCtx.resume();
-    if (myEpoch !== this._speakEpoch) return;
-    const buf = this._audioCtx.createBuffer(1, pcm.length, SAMPLE_RATE);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-    const src = this._audioCtx.createBufferSource();
-    src.buffer = buf;
-    src.connect(this._audioCtx.destination);
-    this._source = src;
-    src.onended = () => {
-      if (this._source === src) this._source = null;
-      if (myEpoch === this._speakEpoch && this._statusEl) this._statusEl.setText("Kanti");
-    };
-    src.start();
+    const todo = pieces(text || "");
+    if (!todo.length) {
+      if (obsidianApi && obsidianApi.Notice) new obsidianApi.Notice("There is no text to read here.");
+      return;
+    }
+    const mine = this._speakEpoch;
+    const here = () => mine === this._speakEpoch;
+    if (this._statusEl) this._statusEl.setText("Kanti: Speaking, click to stop");
+    const engine = await this.getEngine();
+    if (!here()) return;
+    if (!this._audioCtx) this._audioCtx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    const audio = this._audioCtx;
+    if (audio.state === "suspended") await audio.resume();
+    let endsAt = 0;
+    for (const piece of todo) {
+      while (here() && endsAt - audio.currentTime > 10) await new Promise((r) => setTimeout(r, 300));
+      const pcm = here() && await engine.say(piece);
+      if (!here()) return;
+      if (!pcm.length) continue;
+      const buffer = audio.createBuffer(1, pcm.length, SAMPLE_RATE);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768;
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      endsAt = Math.max(endsAt, audio.currentTime + 0.05);
+      source.start(endsAt);
+      endsAt += buffer.duration;
+      this._sources.add(source);
+      source.onended = () => this._sources.delete(source);
+      await new Promise((r) => setTimeout(r)); // Typing goes first.
+    }
+    while (here() && this._sources.size) await new Promise((r) => setTimeout(r, 200));
+    if (here() && this._statusEl) this._statusEl.setText("Kanti");
   }
 
   stop() {
-    this._speakEpoch = (this._speakEpoch || 0) + 1;
-    if (this._source) {
-      try { this._source.stop(); } catch (_) {}
-      this._source = null;
-    }
+    this._speakEpoch++;
+    for (const source of this._sources) source.stop();
+    this._sources = new Set();
     if (this._statusEl) this._statusEl.setText("Kanti");
   }
 
@@ -250,5 +288,6 @@ module.exports = KantiObsidianPlugin;
 module.exports.KantiObsidianEngine = KantiObsidianEngine;
 module.exports.KantiEmptyTextError = KantiEmptyTextError;
 module.exports.stripMarkdownForSpeech = stripMarkdownForSpeech;
+module.exports.pieces = pieces;
 module.exports.decodeBase64 = decodeBase64;
 module.exports.EMBEDDED_WASM_BASE64 = EMBEDDED_WASM_BASE64;

@@ -1,6 +1,6 @@
-# Kanti Tiny TTS
+# Hear your notes
 
-Read your notes aloud in a small English voice that speaks offline.
+Kanti Tiny TTS reads your notes aloud in a small English voice that speaks offline. The first words come at once, also for a long note.
 
 **[Hear it](https://kantiai.com/?utm_source=obsidian&utm_medium=listing)**: type a sentence and listen in your browser.
 
@@ -30,6 +30,10 @@ Good for proofreading, listening while you do something else, and accessibility.
 ## Install before it is in the community list
 
 Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/kantiai/obsidian-kanti-tts/releases/latest) into `YOUR-VAULT/.obsidian/plugins/kanti-tts/`. Then turn the plugin on in **Settings > Community plugins**. The BRAT plugin can also install it from `kantiai/obsidian-kanti-tts`.
+
+## How it is tested
+
+Every change runs in the real Obsidian: a vault is opened, the commands are chosen in the command palette, and the sound card is recorded. [test/in_obsidian.py](test/in_obsidian.py)
 
 ## Build
 

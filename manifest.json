@@ -1,7 +1,7 @@
 {
   "id": "kanti-tts",
   "name": "Kanti Tiny TTS",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.5.7",
   "description": "Read notes aloud in a small English voice that speaks offline, and save them as audio. Text to speech with no account and no API key.",
   "author": "Kanti AI",

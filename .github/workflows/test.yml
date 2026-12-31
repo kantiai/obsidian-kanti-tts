@@ -1,0 +1,31 @@
+name: Test in the real Obsidian
+on:
+  push: { paths-ignore: ["*.md", "*.png"] }
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node build.js; node test/proof.js
+          sudo apt-get update -qq; U=$(curl -s https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest | grep -o 'https://[^"]*amd64.deb'); echo $U; curl -sfL -o o.deb $U
+          sudo apt-get install -y -qq ./o.deb xvfb openbox pulseaudio pulseaudio-utils > /dev/null; pip install -q playwright
+          pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=out rate=24000 channels=1 format=s16le; pactl set-default-sink out
+          export DISPLAY=:9; Xvfb :9 -screen 0 1200x740x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:9; openbox > /dev/null 2>&1 & sleep 1
+          parec --latency-msec=30 -d out.monitor --raw --format=s16le --rate=24000 --channels=1 > a.raw & R=$!; export BEGAN=$(date +%s.%N)
+          python test/in_obsidian.py; kill $R; python test/check_sound.py a.raw out/obsidian.times
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: obsidian, path: "out/*\ndist/*" }
+  release: # The files that the test above has just used. Obsidian wants the tag without a v.
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: obsidian, path: files }
+      - run: gh release create $GITHUB_REF_NAME files/dist/main.js files/dist/manifest.json files/dist/styles.css --repo $GITHUB_REPOSITORY --title "$GITHUB_REF_NAME" --notes "A long note starts at once, and Obsidian stays quick while it is read. Headings and list items are sentences of their own."
+        env: { GH_TOKEN: "${{ github.token }}" }

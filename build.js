@@ -4,8 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const dir = __dirname;
-const repoRoot = dir;
-const wasmBytes = fs.readFileSync(path.join(dir, "wasm/kanti.wasm"));
+// In kanti-sdk the shared files are one folder up. In obsidian-kanti-tts they are here.
+const alone = fs.existsSync(path.join(dir, "wasm/kanti.wasm"));
+const repoRoot = alone ? dir : path.resolve(dir, "..");
+const wasmBytes = fs.readFileSync(alone ? path.join(dir, "wasm/kanti.wasm") : require("../core/wasm/find.js"));
 const src = fs.readFileSync(path.join(dir, "src/main.js"), "utf8");
 const bundled = src.replace("__KANTI_WASM_B64__", wasmBytes.toString("base64"));
 
