@@ -69,8 +69,14 @@ try:
         command("read selection", "2-palette.png")
         mark("short")
         time.sleep(6)
-        command("export")
-        time.sleep(12)
+        command("export selection")
+        time.sleep(1)
+        page.screenshot(path=str(out / "2b-export.png"))
+        for _ in range(60):
+            time.sleep(1)
+            if list(vault.rglob("*.wav")):
+                break
+        time.sleep(1)
         files = [f.name for f in vault.rglob("*.wav")]
         print("saved:", files, [f.stat().st_size for f in vault.rglob("*.wav")])
         assert len(files) == 1 and files[0].startswith("Two cups of tea audio")

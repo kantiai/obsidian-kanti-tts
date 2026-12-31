@@ -202,6 +202,7 @@ class KantiObsidianPlugin extends BasePlugin {
         const raw = editor.getSelection() || editor.getValue();
         const text = stripMarkdownForSpeech(raw);
         if (!text) return;
+        if (obsidianApi && obsidianApi.Notice) new obsidianApi.Notice("Making the audio file. You can go on writing.");
         const engine = await this.getEngine();
         const parts = [];
         for (const piece of pieces(text)) {
