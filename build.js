@@ -8,8 +8,9 @@ const dir = __dirname;
 const alone = fs.existsSync(path.join(dir, "wasm/kanti.wasm"));
 const repoRoot = alone ? dir : path.resolve(dir, "..");
 const wasmBytes = fs.readFileSync(alone ? path.join(dir, "wasm/kanti.wasm") : require("../core/wasm/find.js"));
+const fastBytes = fs.readFileSync(path.join(dir, "wasm/kanti-simd.wasm"));
 const src = fs.readFileSync(path.join(dir, "src/main.js"), "utf8");
-const bundled = src.replace("__KANTI_WASM_B64__", wasmBytes.toString("base64"));
+const bundled = src.replace("__KANTI_WASM_B64__", wasmBytes.toString("base64")).replace("__KANTI_FAST_B64__", fastBytes.toString("base64"));
 
 fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
 fs.writeFileSync(path.join(dir, "dist/main.js"), bundled, "utf8");

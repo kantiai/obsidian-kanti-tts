@@ -4,7 +4,7 @@ Kanti Tiny TTS reads your notes aloud in a small English voice that speaks offli
 
 **[Hear it](https://kantiai.com/?utm_source=obsidian&utm_medium=listing)**: type a sentence and listen in your browser.
 
-The voice is inside the plugin, 254 KB with its engine. It needs no account and no API key, and your notes never leave your device. It makes no network requests.
+The voice is inside the plugin. It needs no account and no API key, and your notes never leave your device. It makes no network requests.
 
 ![A note on the left and the line being spoken on the right](preview.png)
 
@@ -42,7 +42,7 @@ node build.js
 node test/proof.js
 ```
 
-The voice file `wasm/kanti.wasm` is built from the C99 source in [kanti-sdk](https://github.com/kantiai/kanti-sdk).
+The voice files in `wasm` are built from the C99 source in [kanti-sdk](https://github.com/kantiai/kanti-sdk).
 
 ## A voice of your own
 

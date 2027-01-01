@@ -1,7 +1,7 @@
 "use strict";
 /**
  * Kanti Tiny Community Plugin for Obsidian (Desktop + Mobile, isDesktopOnly: false).
- * Bundles kanti.wasm inline so no external binary or API key is required.
+ * Bundles the voice inline so no external binary or API key is required.
  */
 const SAMPLE_RATE = 24000;
 const DEFAULT_SEED = 0x5EED1234;
@@ -160,6 +160,9 @@ class KantiObsidianEngine {
 }
 
 const EMBEDDED_WASM_BASE64 = "__KANTI_WASM_B64__";
+// The same voice, faster. It needs vector instructions, which some older phones do not offer.
+const EMBEDDED_FAST_BASE64 = "__KANTI_FAST_B64__";
+const FAST = WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,123,123,1,123,3,2,1,0,10,11,1,9,0,32,0,32,1,253,186,1,11]));
 
 let obsidianApi = null;
 try { obsidianApi = require("obsidian"); } catch (_) {}
@@ -227,7 +230,7 @@ class KantiObsidianPlugin extends BasePlugin {
 
   getEngine() {
     if (!this._enginePromise) {
-      this._enginePromise = KantiObsidianEngine.create(decodeBase64(EMBEDDED_WASM_BASE64));
+      this._enginePromise = KantiObsidianEngine.create(decodeBase64(FAST ? EMBEDDED_FAST_BASE64 : EMBEDDED_WASM_BASE64));
     }
     return this._enginePromise;
   }
@@ -292,3 +295,4 @@ module.exports.stripMarkdownForSpeech = stripMarkdownForSpeech;
 module.exports.pieces = pieces;
 module.exports.decodeBase64 = decodeBase64;
 module.exports.EMBEDDED_WASM_BASE64 = EMBEDDED_WASM_BASE64;
+module.exports.EMBEDDED_FAST_BASE64 = EMBEDDED_FAST_BASE64;
